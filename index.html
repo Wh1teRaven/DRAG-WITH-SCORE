@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Juego Avanzado: Arrastra el Pronombre</title>
+    <style>
+        :root {
+            --dark-bg: #121212;
+            --dark-card: #1e1e1e;
+            --text-primary: #e0e0e0;
+            --text-instructions: #b3b3b3;
+            --accent-color: #9b59b6;
+            --accent-hover: #8e44ad;
+            --star-empty: #444;
+            --star-filled: #f1c40f;
+            --success-text: #2ecc71;
+            --failure-text: #e74c3c;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--dark-bg);
+            color: var(--text-primary);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            box-sizing: border-box;
+            user-select: none; /* Evita la selección de texto */
+        }
+        .game-container {
+            background-color: var(--dark-card);
+            border: 1px solid #333;
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.7);
+            padding: 30px;
+            width: 100%;
+            max-width: 600px;
+            text-align: center;
+        }
+        .stars-container {
+            font-size: 2em;
+            margin-bottom: 20px;
+            color: var(--star-empty);
+            letter-spacing: 5px;
+        }
+        .stars-container .star.earned {
+            color: var(--star-filled);
+            transform: scale(1.2);
+            transition: color 0.3s, transform 0.3s;
+        }
+        .drag-item {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 20px 30px;
+            border-radius: 10px;
+            font-size: 1.5em;
+            font-weight: bold;
+            margin: 20px auto;
+            cursor: grab;
+            transition: opacity 0.3s, transform 0.2s;
+        }
+        .drag-item.dragging {
+            opacity: 0.5;
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+        .drop-zones-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin-top: 30px;
+        }
+        .drop-zone {
+            background-color: #2c2c2c;
+            border: 3px dashed #444;
+            border-radius: 10px;
+            padding: 25px 15px;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--text-instructions);
+            transition: all 0.3s;
+        }
+        .drop-zone.drag-over {
+            background-color: #3d3d3d;
+            border-color: var(--accent-color);
+            transform: translateY(-5px);
+        }
+        .feedback {
+            margin-top: 25px;
+            font-weight: bold;
+            font-size: 1.3em;
+            min-height: 30px;
+        }
+        .feedback.correct { color: var(--success-text); }
+        .feedback.incorrect { color: var(--failure-text); }
+        .button {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+        .button:hover { background-color: var(--accent-hover); }
+
+        #end-screen, #start-screen { display: block; }
+        #game-area { display: none; }
+        #end-screen h2, #start-screen h2 { font-size: 2em; }
+        #achievement-text {
+            font-size: 1.2em;
+            color: var(--star-filled);
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div id="start-screen">
+            <h2>Juego: Arrastra el Pronombre</h2>
+            <p style="color: var(--text-instructions); font-size: 1.1em;">Arrastra el nombre o sustantivo a la caja del pronombre correcto para ganar estrellas.</p>
+            <button class="button" onclick="startGame()">Empezar a Jugar</button>
+        </div>
+
+        <div id="game-area">
+            <div id="stars-container" class="stars-container"></div>
+            <h2 style="margin-top: 0;">Arrastra la ficha</h2>
+            
+            <div id="drag-item" class="drag-item" draggable="true"></div>
+
+            <div id="drop-zones-container" class="drop-zones-container">
+                <div class="drop-zone" data-pronoun="he">He</div>
+                <div class="drop-zone" data-pronoun="she">She</div>
+                <div class="drop-zone" data-pronoun="it">It</div>
+                <div class="drop-zone" data-pronoun="they">They</div>
+                <div class="drop-zone" data-pronoun="we">We</div>
+                <div class="drop-zone" data-pronoun="you">You</div>
+            </div>
+
+            <div id="feedback-message" class="feedback"></div>
+        </div>
+
+        <div id="end-screen">
+            <h2>¡Juego Terminado!</h2>
+            <div id="final-stars" class="stars-container"></div>
+            <p id="achievement-text"></p>
+            <p id="final-score" style="font-size: 1.2em;"></p>
+            <button class="button" onclick="startGame()">Jugar de Nuevo</button>
+        </div>
+    </div>
+
+    <script>
+        const items = [
+            { name: "Skyler", pronoun: "she" },
+            { name: "The dog", pronoun: "it" },
+            { name: "Lucas", pronoun: "he" },
+            { name: "My parents", pronoun: "they" },
+            { name: "The car", pronoun: "it" },
+            { name: "Maria", pronoun: "she" },
+            { name: "You and I", pronoun: "we" },
+            { name: "The students", pronoun: "they" },
+            { name: "The teacher", pronoun: "he" },
+            { name: "The weather", pronoun: "it" }
+        ];
+        
+        let currentItemIndex;
+        let score;
+
+        const startScreen = document.getElementById('start-screen');
+        const gameArea = document.getElementById('game-area');
+        const endScreen = document.getElementById('end-screen');
+        
+        const dragItem = document.getElementById('drag-item');
+        const dropZones = document.querySelectorAll('.drop-zone');
+        const feedbackMessage = document.getElementById('feedback-message');
+        const starsContainer = document.getElementById('stars-container');
+        const finalStars = document.getElementById('final-stars');
+        const finalScore = document.getElementById('final-score');
+        const achievementText = document.getElementById('achievement-text');
+
+        function startGame() {
+            currentItemIndex = 0;
+            score = 0;
+            items.sort(() => Math.random() - 0.5); 
+            
+            startScreen.style.display = 'none';
+            endScreen.style.display = 'none';
+            gameArea.style.display = 'block';
+            
+            createStars();
+            loadItem();
+        }
+
+        function createStars() {
+            starsContainer.innerHTML = ''; // Limpia las estrellas anteriores
+            for (let i = 0; i < items.length; i++) {
+                const star = document.createElement('span');
+                star.className = 'star';
+                star.textContent = '★';
+                starsContainer.appendChild(star);
+            }
+        }
+        
+        function updateStars() {
+            const starElements = starsContainer.querySelectorAll('.star');
+            starElements.forEach((star, index) => {
+                if (index < score) {
+                    star.classList.add('earned');
+                } else {
+                    star.classList.remove('earned');
+                }
+            });
+        }
+
+        function loadItem() {
+            feedbackMessage.textContent = '';
+            if (currentItemIndex < items.length) {
+                dragItem.textContent = items[currentItemIndex].name;
+                dragItem.style.display = 'block';
+                dragItem.setAttribute('draggable', 'true');
+            } else {
+                showEndScreen();
+            }
+        }
+        
+        function showEndScreen() {
+            gameArea.style.display = 'none';
+            endScreen.style.display = 'block';
+            
+            finalStars.innerHTML = starsContainer.innerHTML; // Copia las estrellas ganadas
+            finalScore.textContent = `Acertaste ${score} de ${items.length} preguntas.`;
+
+            // Metas de Puntaje y Mensajes de Logro
+            if (score === items.length) {
+                achievementText.textContent = "¡PERFECTO! ¡Conseguiste todas las estrellas! 🌟";
+            } else if (score >= items.length * 0.7) {
+                achievementText.textContent = "¡Excelente trabajo! Eres una estrella.";
+            } else if (score >= items.length * 0.5) {
+                achievementText.textContent = "¡Muy bien! Sigue practicando para conseguirlas todas.";
+            } else {
+                achievementText.textContent = "¡Buen intento! ¡No te rindas, puedes lograrlo!";
+            }
+        }
+
+        function handleDrop(isCorrect) {
+            dragItem.setAttribute('draggable', 'false'); // Evita que se arrastre mientras se muestra el feedback
+
+            if (isCorrect) {
+                score++;
+                feedbackMessage.textContent = "¡Correcto!";
+                feedbackMessage.className = 'feedback correct';
+                updateStars(); // Actualiza la estrella ganada
+
+                setTimeout(() => {
+                    currentItemIndex++;
+                    loadItem();
+                }, 1200);
+            } else {
+                feedbackMessage.textContent = "Ese no es... ¡Inténtalo de nuevo!";
+                feedbackMessage.className = 'feedback incorrect';
+                 setTimeout(() => {
+                    feedbackMessage.textContent = '';
+                    dragItem.setAttribute('draggable', 'true'); // Permite arrastrar de nuevo
+                }, 1500);
+            }
+        }
+        
+        // --- EVENTOS DE DRAG & DROP ---
+        dragItem.addEventListener('dragstart', () => dragItem.classList.add('dragging'));
+        dragItem.addEventListener('dragend', () => dragItem.classList.remove('dragging'));
+
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', e => {
+                e.preventDefault();
+                zone.classList.add('drag-over');
+            });
+            zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+            zone.addEventListener('drop', e => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+                handleDrop(zone.dataset.pronoun === items[currentItemIndex].pronoun);
+            });
+        });
+        
+    </script>
+</body>
+</html>
